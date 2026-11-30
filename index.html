@@ -167,6 +167,15 @@ input[aria-invalid="true"]{border-color:var(--pres);outline:2px solid var(--pres
 #result .kv dd.mono{white-space:nowrap}
 @media(max-width:520px){.kv{grid-template-columns:1fr;gap:.1rem}.kv dd{margin-bottom:.45rem}}
 .resbtns{display:flex;flex-wrap:wrap;gap:.5rem}
+.send{display:flex;flex-direction:column;gap:.75rem;border:1.5px solid var(--accent);border-radius:10px;padding:.9rem}
+.send input[type=text],.send input[type=email],.send input[type=tel]{font:500 1rem var(--f-body);padding:.6rem .65rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:100%;min-height:44px}
+.send textarea{min-height:170px}
+.consent{display:flex;gap:.6rem;align-items:flex-start;font-size:.85rem;color:var(--muted);cursor:pointer}
+.consent input{width:22px;height:22px;flex:none;margin:.1rem 0 0;accent-color:var(--accent)}
+.btn-send{width:100%;justify-content:center;font-size:1.1rem;min-height:52px}
+.sent{background:var(--surface-2);border-left:4px solid var(--ok);border-radius:6px;padding:.8rem 1rem}
+.sent p{margin:.3rem 0 0;color:var(--muted);font-size:.9rem}
+@media(max-width:520px){.send .row2{grid-template-columns:1fr}}
 .contact .big2{color:#fff;text-decoration:none}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .contact{background:var(--surface);border:1px solid var(--line)}}
 :root[data-theme="dark"] .contact{background:var(--surface);border:1px solid var(--line)}
@@ -835,9 +844,17 @@ function compute(){
   sum+
   (acc.length?'<div><span class="eyebrow">Układ oddechowy i dodatki</span><ul class="list" style="margin-top:.4rem">'+acc.map(function(a){return "<li>"+a+"</li>"}).join("")+'</ul></div>':'')+
   notes.map(function(n){return '<div class="warn">'+n+'</div>'}).join("")+
-  '<div class="stack" style="gap:.5rem"><span class="eyebrow">Zapytanie do Chemtech</span><textarea id="inq" readonly aria-label="Tekst zapytania"></textarea>'+
-  '<div class="resbtns"><button type="button" class="btn" id="copyInq">Kopiuj tekst zapytania</button><a class="btn ghost" href="tel:+48227513882">Zadzwoń: +48 22 751 38 82</a></div>'+
-  '<p class="hint">Skopiowany tekst wyślij do działu technicznego Chemtech. Inżynier potwierdzi dobór i przygotuje ofertę.</p></div>';
+  '<div class="send" id="send"><span class="eyebrow">Wyślij zapytanie do Chemtech</span>'+
+  '<p class="hint" style="margin:0">Wynik doboru jest już w treści. Podaj dane kontaktowe i wyślij. Inżynier Chemtech potwierdzi dobór i przygotuje ofertę.</p>'+
+  '<div class="row2"><div class="field"><label for="cfCompany">Firma</label><input id="cfCompany" type="text" autocomplete="organization"></div>'+
+  '<div class="field"><label for="cfName">Imię i nazwisko</label><input id="cfName" type="text" autocomplete="name"></div></div>'+
+  '<div class="row2"><div class="field"><label for="cfEmail">E-mail *</label><input id="cfEmail" type="email" inputmode="email" autocomplete="email" required></div>'+
+  '<div class="field"><label for="cfPhone">Telefon *</label><input id="cfPhone" type="tel" inputmode="tel" autocomplete="tel" required></div></div>'+
+  '<div class="field"><label for="inq">Treść zapytania <span style="font-weight:400;color:var(--muted)">(możesz uzupełnić)</span></label><textarea id="inq" maxlength="2000"></textarea></div>'+
+  '<label class="consent"><input type="checkbox" id="cfOk"> <span>Akceptuję warunki polityki prywatności Filtertech. Dane z formularza służą wyłącznie do odpowiedzi na zapytanie.</span></label>'+
+  '<div id="sendMsg" class="hint" aria-live="polite"></div>'+
+  '<button type="button" class="btn btn-send" id="sendInq">Wyślij zapytanie</button>'+
+  '<div class="resbtns"><button type="button" class="btn ghost" id="copyInq">Kopiuj treść</button><a class="btn ghost" href="tel:+48227513882">Zadzwoń: +48 22 751 38 82</a></div></div>';
  $("#result").innerHTML=html;
  var plist=Object.keys(protect).filter(function(k){return protect[k]}).map(function(k){return {micro:"mikrobiologia",co2:"CO2",wet:"wilgoć",odor:"opary/odory",part:"cząstki",dust:"pył"}[k]}).join(", ");
  var strip=function(s){return s.replace(/<[^>]+>/g,"").replace(/m³/g,"m3").replace(/₂/g,"2")};
@@ -857,14 +874,42 @@ function compute(){
   "Nastawy proponowane (0,5 x wytrzymałość): -"+nfd(setV)+" / +"+nfd(setP)+" mbar"]
   .concat(acc.length?["","Układ oddechowy i dodatki:"].concat(acc.map(function(a){return "- "+strip(a)})):[])
   .concat(notes.length?["","Uwagi:"].concat(notes.map(function(a){return "- "+strip(a)})):[])
-  .concat(["","Medium (nazwa): ","Przyłącze na zbiorniku (DN, typ): ","Firma i osoba kontaktowa: "]).join("\n");
+  .concat(["","Medium (nazwa): ","Przyłącze na zbiorniku (DN, typ): "]).join("\n");
  $("#inq").value=txt;
  $("#copyInq").addEventListener("click",function(){
   var btn=$("#copyInq");
   function ok(){btn.textContent="Skopiowano";setTimeout(function(){btn.textContent="Kopiuj tekst zapytania"},1600)}
   function fb(){var t=$("#inq");t.focus();t.select();btn.textContent="Zaznaczono, skopiuj ręcznie"}
-  try{navigator.clipboard.writeText(txt).then(ok,fb)}catch(e){fb()}
+  try{navigator.clipboard.writeText($("#inq").value).then(ok,fb)}catch(e){fb()}
  });
+ try{var sv=JSON.parse(localStorage.getItem("chtoContact")||"{}");["cfCompany","cfName","cfEmail","cfPhone"].forEach(function(id){if(sv[id])$("#"+id).value=sv[id]})}catch(e){}
+ $("#sendInq").addEventListener("click",sendInquiry);
+}
+var CF7="https://filtertech.com.pl/wp-json/contact-form-7/v1/contact-forms/24/feedback";
+function sendInquiry(){
+ var msg=$("#sendMsg"),btn=$("#sendInq"),em=$("#cfEmail"),ph=$("#cfPhone"),ok=$("#cfOk"),bad=null;
+ [em,ph].forEach(function(el){el.setAttribute("aria-invalid","false")});
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em.value.trim()))bad=em;
+ else if(ph.value.replace(/\D/g,"").length<7)bad=ph;
+ if(bad){bad.setAttribute("aria-invalid","true");bad.focus();msg.className="verr";msg.textContent=bad===em?"Podaj poprawny adres e-mail.":"Podaj numer telefonu.";return}
+ if(!ok.checked){msg.className="verr";msg.textContent="Zaznacz zgodę na przetwarzanie danych.";ok.focus();return}
+ var d={cfCompany:$("#cfCompany").value.trim(),cfName:$("#cfName").value.trim(),cfEmail:em.value.trim(),cfPhone:ph.value.trim()};
+ try{localStorage.setItem("chtoContact",JSON.stringify(d))}catch(e){}
+ var fd=new FormData();
+ fd.append("_wpcf7","24");fd.append("_wpcf7_unit_tag","wpcf7-f24-o1");fd.append("_wpcf7_locale","pl_PL");fd.append("_wpcf7_container_post","54");
+ fd.append("cf-email",d.cfEmail);fd.append("cf-phone",d.cfPhone);fd.append("cf-company",d.cfCompany);fd.append("cf-name",d.cfName);
+ fd.append("cf-message",$("#inq").value.slice(0,2000));fd.append("checkbox-771[]","Akceptuje warunki polityki prywatności Filtertech");
+ btn.disabled=true;btn.textContent="Wysyłanie…";msg.className="hint";msg.textContent="";
+ fetch(CF7,{method:"POST",body:fd}).then(function(r){return r.json()}).then(function(j){
+  if(j&&j.status==="mail_sent"){
+   $("#send").innerHTML='<div class="sent"><b>Zapytanie wysłane.</b><p>Dziękujemy. Inżynier Chemtech odpowie na adres '+d.cfEmail.replace(/</g,"&lt;")+'.</p></div>';
+  }else fail(j&&j.message);
+ }).catch(function(){fail()});
+ function fail(m){
+  btn.disabled=false;btn.textContent="Wyślij zapytanie";msg.className="verr";
+  msg.innerHTML=(m?m+" ":"Nie udało się wysłać ze strony. ")+'Skopiuj treść i wyślij przez <a href="https://filtertech.com.pl/kontakt/" target="_blank" rel="noopener">formularz kontaktowy Chemtech</a> albo zadzwoń.';
+  try{navigator.clipboard.writeText($("#inq").value).catch(function(){})}catch(e){}
+ }
 }
 
 /* Froneri chart */
